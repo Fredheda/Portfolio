@@ -1,8 +1,4 @@
-"""A chat model that answers from script.py and records every call.
-
-It streams the shapes ChatOpenAI produces over chat completions (the API this
-backend uses): text as content chunks, tool calls as tool_call_chunks.
-"""
+"""Chat model that answers from script.py and records every call, streaming the shapes ChatOpenAI produces."""
 
 import json
 from typing import Any
@@ -51,8 +47,7 @@ class ScriptedChatModel(BaseChatModel):
         )
         if self.fail_next:
             self.fail_next = False
-            # Shaped like an OpenAI error: the browser suite asserts none of
-            # it reaches the stream, the log rows or the next model call.
+            # Shaped like an OpenAI error: none of it may reach the stream or the next model call.
             raise RuntimeError(PLANTED_MODEL_ERROR)
         return plan_reply(messages)
 

@@ -6,8 +6,6 @@ test.beforeEach(async ({ request }) => {
   await resetBackend(request);
 });
 
-// The browser resends the whole chat on every run, so only a run that
-// carries just its newest message shows whether the checkpointer remembers.
 test('memory is kept per thread', async ({ request }) => {
   const threadA = randomUUID();
   await runAgent(request, { threadId: threadA, text: 'my name is Ada' });

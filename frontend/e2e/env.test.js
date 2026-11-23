@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const NAMES = ['E2E_WEB_PORT', 'E2E_BACKEND_PORT', 'E2E_MCP_PORT'];
 
-// A fresh copy of env.js per case, with all three variables blanked first so a
-// value exported in the caller's shell cannot change a result.
 async function load(overrides = {}) {
   vi.resetModules();
   for (const name of NAMES) vi.stubEnv(name, '');
