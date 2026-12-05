@@ -1,15 +1,5 @@
-"""Serves the real mcp-tools handlers over MCP streamable HTTP.
-
-mcp-tools/function_app.py is imported as is. Before that, a small shim
-stands in for `azure.functions` (recording each `mcp_tool_trigger`), a stub
-replaces `search_client` (Azure AI Search), and the content loader is
-pointed at the repo's content file. Tool names, descriptions, parameters and
-handlers therefore come from production code. Like the Function App, the
-endpoint is /runtime/webhooks/mcp and needs the x-functions-key header. It
-also serves the fake blog read API (e2e_backend/blog_api.py) under /blog-api.
-
-Run from backend/: PYTHONPATH=.. poetry run python -m e2e_backend.mcp_server
-"""
+"""Serves the real mcp-tools handlers over MCP streamable HTTP (a shim stands in for azure.functions, a stub for the search client).
+Run from backend/: PYTHONPATH=.. poetry run python -m e2e_backend.mcp_server"""
 
 import json
 import os
@@ -32,7 +22,6 @@ REPO = Path(__file__).resolve().parent.parent
 PORT = int(os.environ.get("E2E_MCP_PORT", "8211"))
 MCP_KEY = os.environ.get("E2E_MCP_KEY", "e2e-test-key")
 
-# tool name -> (description, tool_properties, handler)
 TOOLS: dict[str, tuple[str, list[dict], types.FunctionType]] = {}
 
 
@@ -57,9 +46,7 @@ PLANTED_SEARCH_ERROR = (
     "(InvalidRequest) https://planted-search.search.windows.net/indexes('planted-index') "
     "api-key: PLANTEDSEARCHKEY request req_PLANTEDSEARCH"
 )
-# POST /__fail_search makes the next search raise, the way Azure AI Search or
-# the embeddings call would; function_app.py's own try/except must turn that
-# into its fixed text before it becomes an MCP result.
+# POST /__fail_search makes the next search raise, so function_app.py's own try/except must produce the fixed text.
 FAIL_SEARCH = {"next": False}
 
 

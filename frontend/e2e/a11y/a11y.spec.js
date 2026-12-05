@@ -3,9 +3,7 @@ import { test, expect } from '@playwright/test';
 import { terminalInput } from '../selectors.js';
 
 async function seriousViolations(page) {
-  // Entrance animations fade content in; mid-fade text measures as low
-  // contrast. Scan once every finite animation has finished (looping ones,
-  // like the cursor blink, never do).
+  // Mid-fade text measures as low contrast: scan once every finite animation has finished.
   await expect
     .poll(() =>
       page.evaluate(
@@ -35,7 +33,6 @@ test('a project page with "For engineers" on has no serious accessibility violat
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-// Opened directly, so these also cover server.js serving the SPA for a deep link.
 for (const path of ['/privacy-policy', '/projects/paper-podcasts', '/blog', '/blog/hello-world']) {
   test(`${path} has no serious accessibility violations`, async ({ page }) => {
     await page.goto(path);
