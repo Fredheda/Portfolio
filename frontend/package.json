@@ -22,7 +22,7 @@
   "dependencies": {
     "@copilotkit/react-core": "^1.84.1",
     "@copilotkit/runtime": "^1.84.1",
-    "dompurify": "^3.1.7",
+    "dompurify": "^3.5.1",
     "dotenv": "^16.6.1",
     "express": "^4.22.3",
     "express-rate-limit": "^7.5.1",
