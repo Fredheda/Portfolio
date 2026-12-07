@@ -1,10 +1,4 @@
-// Ports and the MCP key shared by the Playwright config, the specs and the
-// Python test servers (which read the same values from their env).
-//
-// Override a port with E2E_WEB_PORT, E2E_BACKEND_PORT or E2E_MCP_PORT. Two
-// e2e runs on one machine (two worktrees) must use different ports: outside CI
-// Playwright reuses a server it finds on its port, so runs on the same ports
-// attach to each other's servers.
+// Two e2e runs on one machine need different ports (E2E_WEB_PORT, E2E_BACKEND_PORT, E2E_MCP_PORT): outside CI Playwright reuses a server it finds on its port.
 
 function port(name, fallback) {
   const raw = process.env[name];
