@@ -16,10 +16,7 @@ function freePort() {
   });
 }
 
-// Each test gets its own server.js at production settings: a fresh process
-// means a fresh rate-limit window, so repeated runs never see each other's
-// requests. The rate-limit overrides and HOST are removed from the child's
-// env, so the default binding is what runs.
+// A fresh server.js per test at production settings (rate-limit overrides and HOST removed): no shared rate-limit window.
 async function startServer() {
   const port = await freePort();
   const env = { ...process.env, PORT: String(port), BACKEND_URL: 'http://127.0.0.1:9' };
@@ -119,7 +116,6 @@ test('each route gets its own title and link-preview tags', async ({ prodServer 
 });
 
 test('an unknown page or project answers 404 with the app shell', async ({ prodServer }) => {
-  // /about is hidden: the server sends the app shell with a 404, and the app redirects home.
   for (const path of ['/projects/nope', '/nope', '/about']) {
     const response = await prodServer.get(path);
     expect(response.status()).toBe(404);
@@ -134,7 +130,6 @@ test('the blog list and any slug-shaped post path get the blog tags with a 200',
   expect(listHtml).toContain(`<title>Blog · ${CONTENT.profile.name}</title>`);
   expect(metaContent(listHtml, 'og:url')).toBe('https://frederikheda.com/blog');
 
-  // The server cannot know which posts exist: the page shows not-found itself.
   const post = await prodServer.get('/blog/some-post/');
   expect(post.status()).toBe(200);
   const postHtml = await post.text();
@@ -149,8 +144,7 @@ test('blog paths that are not a list or a slug answer 404', async ({ prodServer 
 });
 
 test('the build ships no KaTeX font or stylesheet', async () => {
-  // Maths is native MathML (no bundled fonts); a katex.min.css import would bring the fonts back.
-  // The KaTeX script chunk (katex-<hash>.js) is the renderer and is fine.
+  // Native MathML: a katex.min.css import would bring the fonts back; the KaTeX script chunk is fine.
   const assets = readdirSync(new URL('../../dist/assets', import.meta.url));
   expect(assets.filter((name) => /^katex.*\.css$|^KaTeX_/i.test(name))).toEqual([]);
 });

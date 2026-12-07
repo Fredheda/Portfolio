@@ -16,7 +16,6 @@ SEARCH_CONTEXT = '{"arguments": {"search_query": "GenAI leadership"}}'
 
 
 def _retrieve_with(monkeypatch, *, openai_error=None, search_error=None):
-    """Route function_app's search through fakes, one of which raises."""
     import search_client as function_app_search_client
 
     fake_embedding = MagicMock()

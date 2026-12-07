@@ -1,13 +1,10 @@
-"""What the scripted model answers, chosen by keywords in the latest message."""
-
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 
 def _tool_name(messages: list[BaseMessage], tool_call_id: str) -> str:
-    # A frontend tool's result arrives from the browser without a name, so
-    # look the name up on the call it answers.
+    # A frontend tool's result arrives from the browser without a name: look it up on the call it answers.
     for message in reversed(messages):
         if isinstance(message, AIMessage):
             for call in message.tool_calls:
