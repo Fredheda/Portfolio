@@ -29,7 +29,6 @@ class IndexCreator:
         self.search_credential = AzureKeyCredential(self.search_api_key)
         self.model_name = os.getenv("EMBEDDING_MODEL_NAME")
 
-        # Initialize clients
         self.index_client = SearchIndexClient(
             endpoint=self.search_endpoint,
             credential=AzureKeyCredential(self.search_api_key),
@@ -95,9 +94,7 @@ class IndexCreator:
             for i in range(len(document_list))
         ]
 
-        # Catch same-key collisions client-side, before even calling the API --
-        # cheaper and more informative than waiting on a response that may not
-        # surface it clearly either.
+        # Catch same-key collisions client-side: the API response may not surface them clearly.
         keys = [d["document_name"] for d in documents]
         duplicate_keys = sorted({k for k in keys if keys.count(k) > 1})
         if duplicate_keys:
@@ -106,8 +103,7 @@ class IndexCreator:
             )
 
         response = self.search_client.upload_documents(documents=documents)
-        # upload_documents doesn't raise on a partial batch failure -- each
-        # action's real outcome is only visible in the per-item response.
+        # upload_documents does not raise on a partial batch failure: read the per-item response.
         failed = [r for r in response if not r.succeeded]
         if failed:
             print(f"WARNING: {len(failed)} of {len(documents)} upload actions failed:")
@@ -126,7 +122,6 @@ class IndexCreator:
 
     def delete_all_documents(self):
         try:
-            # Retrieve all documents in the index
             documents = self.search_client.search(
                 search_text="*", include_total_count=True
             )
@@ -136,7 +131,6 @@ class IndexCreator:
                 print("No documents to delete.")
                 return
 
-            # Delete documents by their keys
             self.search_client.delete_documents(
                 documents=[{"document_name": key} for key in document_keys]
             )
