@@ -1,10 +1,4 @@
-"""A fake blog read API v1 for the browser tests, served by the fake MCP
-server's process (routes under /blog-api). It answers like the contract in
-docs/shared/specs/2026-11-08-blog-studio.md section 5: a Bearer token is
-required, lists carry an ETag, media is a descriptor with a signed-URL-like
-link, and the blob route supports Range. It records each call so a test can
-see what the backend sent. The responses contain a storage path and an
-unknown field on purpose: the backend must not pass them on."""
+"""Fake blog read API v1 under /blog-api. Its responses carry a storage path and an unknown field on purpose: the backend must not pass them on."""
 
 import os
 import re
@@ -60,7 +54,6 @@ POST = {
 
 
 def _gate(request: Request) -> Response | None:
-    """Records the call; answers 401 without the token and 500 while failing."""
     CALLS.append(
         {
             "path": request.url.path,

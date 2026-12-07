@@ -8,7 +8,6 @@ const { projects } = JSON.parse(
 
 const PHONE = { width: 360, height: 740 };
 
-// Mermaid runs in the real browser here; jsdom cannot draw it.
 for (const { id } of projects.filter((p) => p.caseStudy.architecture)) {
   test(`${id}: "For engineers" draws the architecture diagram`, async ({ page }) => {
     await page.goto(`/projects/${id}`);
@@ -18,8 +17,6 @@ for (const { id } of projects.filter((p) => p.caseStudy.architecture)) {
   });
 }
 
-// The unit tests cover the toggle's content; this covers what jsdom cannot:
-// the choice surviving a real reload, and the opened detail fitting a phone.
 test('the "For engineers" choice survives a reload', async ({ page }) => {
   await page.goto('/projects/paper-podcasts');
   const detail = page.getByRole('heading', { level: 2, name: "How it's built" });

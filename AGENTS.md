@@ -95,13 +95,15 @@ Dependencies: 14-day install cooldown (`frontend/.npmrc`, `backend/poetry.toml`,
 
 ## PR review
 
-`.github/workflows/claude-review.yml` posts a comment-only AI review on every push to a ready (non-draft) PR: security first (including sensitive detail in docs, specs and plans), a documentation check ("Docs: current" or findings) and advisory size and tests checks, ending with an advisory `Verdict:` line (`ready to merge` or `changes requested (N open)`). The owner can request one with a `@claude` comment (also on a draft). Each run draws on the Claude subscription usage limit. Token expiry and renewal: `deployment/expirations.md`.
+`.github/workflows/claude-review.yml` posts a comment-only AI review on every push to a ready (non-draft) PR: security first (including sensitive detail in docs, specs and plans), a documentation check ("Docs: current" or findings) and advisory size and tests checks, ending with an advisory `Verdict:` line (`ready to merge` or `changes requested (N open)`). The owner can request one with a `@claude` comment on the PR or inline on a diff line (also on a draft). Each run draws on the Claude subscription usage limit. Token expiry and renewal: `deployment/expirations.md`.
 
 ## Skills
 
 - `claude-api` when touching an OpenAI SDK call site (`backend/agent/content_safety_middleware.py`, `ChatOpenAI` in `backend/agent/agent.py`) or adding LLM features.
 - `frontend-design` for UI changes.
 - Context7 and Microsoft Learn for library and Azure docs; this repo's lookups are React, Vite, Tailwind, FastAPI, LangChain, CopilotKit, the OpenAI and Azure SDKs, Azure AI Search and Azure OpenAI.
+
+Not yet enforced here: `scripts/rules/` and the CI job `rules` arrive with the template rules; the rules sentences in the shared block below describe that target.
 
 <!-- shared:start -->
 ## Shared rules (identical in every repo; never edit here)

@@ -30,11 +30,7 @@ class DocumentProcessor:
         splitter = MarkdownHeaderTextSplitter(headers_to_split_on)
         splits = splitter.split_text(content)
 
-        # The index prefix guarantees a unique key per chunk even when two
-        # sections in the same file share identical header text (e.g. two
-        # "Results" sections) -- without it, the index's key field silently
-        # upserts one over the other, so uploads succeed but the chunk with
-        # the repeated header never actually makes it into the index.
+        # The index prefix keeps keys unique when two sections share header text; otherwise the index silently upserts one over the other.
         processed_splits = [
             {
                 "header": self.process_headers(filename, f"{i}_{split.metadata}"),
@@ -119,11 +115,8 @@ class DocumentProcessor:
             file.write(content)
 
     def count_tokens(self, text):
-        # Initialize the tokenizer
         tokenizer = tiktoken.get_encoding("gpt2")
 
-        # Encode the text to get the tokens
         tokens = tokenizer.encode(text)
 
-        # Return the number of tokens
         return len(tokens)

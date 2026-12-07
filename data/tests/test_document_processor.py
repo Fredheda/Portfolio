@@ -1,9 +1,4 @@
-"""Offline tests for DocumentProcessor.
-
-They import only DocumentProcessor, a plain class module. Never import
-IndexCreator or populate_index here: those talk to Azure AI Search and the
-paid embeddings API. Inputs are generated in memory or in tmp_path.
-"""
+"""Offline: import only DocumentProcessor, never IndexCreator or populate_index (they call Azure AI Search and the paid embeddings API)."""
 
 import zipfile
 
