@@ -65,7 +65,7 @@ flowchart TB
 |---|---|---|
 | Section 5: `effectBaseline` stays as an empty array | Array, override and export are deleted | Ticket: "no baseline left". The fixture test asserts directly that no file outside the folder names an effect hook. |
 | Section 3 candidates `useAsyncData(load, key)`, `useWidget(mount)` | One `useAbortable(task)` returning `retry` | All four uses (two blog pages, blog link, Mermaid) are "start, cancel on change". The callers keep their own state. |
-| Section 3: no generic lifecycle wrapper, no `useMount` | `useAbortable(task)` and `useOnceWhen(condition, callback)` are generic; the warm-up ping uses `useAbortable` as run-on-mount | Each names one behaviour (cancel on change, fire once). A warm-up-only hook would be a second wrapper for one caller. |
+| Section 3: no generic lifecycle wrapper, no `useMount` | `useAbortable(task)` and `useOnceWhen(condition, callback)` are generic | Each names one behaviour (cancel on change, fire once). Open: the owner decides (question 741). |
 | Section 3 candidate `useController(create)` | `useSequencePlayback(buildSequence, loop, onDone)` | Names what it does. |
 | One hook per file | `scrollAndFocus.js` holds five small DOM hooks, one test file | The PR stays at or under 25 files. |
 | `useHashScroll` shape open | Moved unchanged into `scrollAndFocus.js` | It is a DOM sync. |
@@ -77,7 +77,7 @@ flowchart TB
 | `components/FredbotPanel.jsx` | clear wait indicator on reply | removed: the render condition already hides it |
 | `components/FredbotPanel.jsx` | end intro wait | removed: `showIntro` computed in render |
 | `components/FredbotPanel.jsx` | `RUN_ERROR` subscription | `useSubscription` |
-| `components/FredbotPanel.jsx` | warm-up ping | `useAbortable` (signal unused: the ping is not aborted) |
+| `components/FredbotPanel.jsx` | warm-up ping | removed: a ref callback on the panel element sends it |
 | `components/FredbotPanel.jsx` | scroll log to bottom | `useScrollToBottom` |
 | `components/FredbotPanel.jsx` | focus input | `useFocusWhen` |
 | `components/terminal/TypedMarkdown.jsx` | follow reply | `useFollowBottom` |
@@ -604,7 +604,6 @@ export function useSequencePlayback(buildSequence, loop, onDone) {
 
 ```js
 import { useFocusWhen, useScrollToBottom } from '../lib/effects/scrollAndFocus';
-import { useAbortable } from '../lib/effects/useAbortable';
 import { useSubscription } from '../lib/effects/useSubscription';
 ```
 
@@ -639,15 +638,15 @@ import { useSubscription } from '../lib/effects/useSubscription';
   - replace the warm-up, scroll and focus `useEffect` blocks with:
 
 ```js
-  useAbortable(
-    useCallback(() => {
-      fetch('/api/warmup').catch(() => {});
-    }, []),
-  );
+  const warmUp = useCallback((panel) => {
+    if (panel) fetch('/api/warmup').catch(() => {});
+  }, []);
 
   useScrollToBottom(logRef, `${turns.length}:${sequenceActive}`);
   useFocusWhen(inputRef, booted && !busy && interacted);
 ```
+
+  - in the JSX, the panel element `<div className="overflow-hidden rounded-2xl ...">` gets `ref={warmUp}`. The ref callback is stable, so it pings once per mount. The existing test "pings the warm-up endpoint on mount" stays unchanged.
 
   - in `sendMessage`, replace the `if (!hasSentFirstMessage) { ... }` block with:
 
@@ -780,7 +779,7 @@ Components do not call `useEffect`, `useLayoutEffect` or `useInsertionEffect`; E
 
 ```markdown
 | subscribe to an external store or agent | `useSubscription(subscribe)` with a `useCallback` subscribe that returns the unsubscribe |
-| fetch or load when something shows or changes | `const retry = useAbortable(task)` with a `useCallback` task taking an `AbortSignal` |
+| fetch or load when something shows or changes | `const retry = useAbortable(task)` with a task taking an `AbortSignal` and honouring it; wrap the task in `useCallback`, or it runs again on every render |
 | scroll or focus in step with state | `useScrollToTopOn`, `useScrollToBottom`, `useFollowBottom`, `useFocusWhen`, `useHashScroll` (`scrollAndFocus.js`) |
 | call something once when a condition holds | `useOnceWhen(condition, callback)` |
 ```
@@ -815,7 +814,7 @@ git commit -m "PW-81: move the last effects into src/lib/effects and drop the ba
   - `ThinkingSequence.jsx`: keep none of the old blocks; add one line above the component: `// The parent keeps this one instance mounted from intro to wait: a second instance would visibly wipe and restart the log.`
   - `TypedMarkdown.jsx`: the `Each token is a word` block.
   - `Diagram.jsx`: `Site palette` line; in the component header keep only `// Mermaid is heavy: imported only when a diagram first renders.`; keep the sanitised-svg line.
-  - `FredbotPanel.jsx`: add above `showIntro`: `// Unmounting the intro before it ends skips onDone, which would leave the reply hidden and no prompt.`; add above `useSubscription`: `// A failed run sends no reply, so only this gives the prompt back.`; keep the focus reason and the cold-start reason (move it above `useAbortable`, two lines: `// Warm-up ping: the backend scales to zero and needs a cold start (agent build, MCP tools) before it answers.`), and the token-delta reason above `useScrollToBottom` (`// Not keyed on content length: every token delta would fight a manual scroll-up.`).
+  - `FredbotPanel.jsx`: add above `showIntro`: `// Unmounting the intro before it ends skips onDone, which would leave the reply hidden and no prompt.`; add above `useSubscription`: `// A failed run sends no reply, so only this gives the prompt back.`; keep the focus reason and the cold-start reason (move it above `warmUp`, one line: `// Warm-up ping: the backend scales to zero and needs a cold start (agent build, MCP tools) before it answers.`), and the token-delta reason above `useScrollToBottom` (`// Not keyed on content length: every token delta would fight a manual scroll-up.`).
   - `useToolTimings.js`: header becomes `// Frontend tools send no result event, so they never get a time.`
   - `useBlogAvailable.js`: header keeps the cold-API reason and "an empty list or a 404 is an answer, not a failure".
 - [ ] **Step 2:** `npm run lint && npm test`. Expected: PASS.
