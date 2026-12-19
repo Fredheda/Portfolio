@@ -50,6 +50,9 @@ flowchart TB
   new -->|runs requests to| server
   cfg -->|errors outside src/lib/effects| callers
   fixture -->|lints with| cfg
+  linkStyle 0,2,4 stroke:#15803d
+  linkStyle 1,3 stroke:#6b7280
+  linkStyle 5,6 stroke:#b45309
   legend[Legend: green new, amber changed, grey unchanged]:::unchanged
   classDef new fill:#dcfce7,stroke:#15803d,color:#14532d
   classDef changed fill:#fef3c7,stroke:#b45309,color:#451a03
@@ -62,6 +65,7 @@ flowchart TB
 |---|---|---|
 | Section 5: `effectBaseline` stays as an empty array | Array, override and export are deleted | Ticket: "no baseline left". The fixture test asserts directly that no file outside the folder names an effect hook. |
 | Section 3 candidates `useAsyncData(load, key)`, `useWidget(mount)` | One `useAbortable(task)` returning `retry` | All four uses (two blog pages, blog link, Mermaid) are "start, cancel on change". The callers keep their own state. |
+| Section 3: no generic lifecycle wrapper, no `useMount` | `useAbortable(task)` and `useOnceWhen(condition, callback)` are generic; the warm-up ping uses `useAbortable` as run-on-mount | Each names one behaviour (cancel on change, fire once). A warm-up-only hook would be a second wrapper for one caller. |
 | Section 3 candidate `useController(create)` | `useSequencePlayback(buildSequence, loop, onDone)` | Names what it does. |
 | One hook per file | `scrollAndFocus.js` holds five small DOM hooks, one test file | The PR stays at or under 25 files. |
 | `useHashScroll` shape open | Moved unchanged into `scrollAndFocus.js` | It is a DOM sync. |
@@ -468,7 +472,6 @@ export function useSequencePlayback(buildSequence, loop, onDone) {
         await pause(MIN_HOLD_MS + Math.random() * (MAX_HOLD_MS - MIN_HOLD_MS));
         if (cancelled) return;
         onDoneRef.current();
-        // No return: a second instance for the ongoing wait would visibly wipe and restart the log.
       }
 
       while (!cancelled) {
@@ -502,8 +505,6 @@ export function useSequencePlayback(buildSequence, loop, onDone) {
   return { lines, visibleCount };
 }
 ```
-
-The one comment in this file moves here from `ThinkingSequence.jsx`; the PR description line is `Comments: frontend/src/lib/effects/useSequencePlayback.js: reason for falling through into the loop, moved from ThinkingSequence.jsx`.
 
 - [ ] **Step 4:** `npx vitest run src/lib/effects`. Expected: PASS.
 
@@ -760,7 +761,7 @@ import { useSubscription } from '../lib/effects/useSubscription';
 
   and `onClick={() => setAttempt((n) => n + 1)}` becomes `onClick={retry}`.
 
-- [ ] **Step 5:** `Home.jsx`: import becomes `import { useHashScroll } from '../lib/effects/scrollAndFocus';`. `git rm frontend/src/lib/useHashScroll.js`.
+- [ ] **Step 5:** `Home.jsx`: import becomes `import { useHashScroll } from '../lib/effects/scrollAndFocus';`. From the repo root: `git rm frontend/src/lib/useHashScroll.js`.
 - [ ] **Step 6:** `npm test`. Expected: all PASS. A failing `names no effect hook outside src/lib/effects` lists a missed file.
 
 ## Task 7: Remove the baseline; docs; commit
@@ -769,7 +770,7 @@ import { useSubscription } from '../lib/effects/useSubscription';
 
 - [ ] **Step 1:** `eslint.config.js`: delete `const effectBaseline = [...]`, `const effectBaselineOverride = {...};`, `export { effectBaseline };` and the `effectBaselineOverride,` entry in `defineConfig`.
 - [ ] **Step 2:** `npm run lint`. Expected: no errors.
-- [ ] **Step 3:** `docs/development.md`, section "Effects": replace the second sentence pair of the intro paragraph so it reads:
+- [ ] **Step 3:** `docs/development.md`, section "Effects": replace the intro paragraph with:
 
 ```markdown
 Components do not call `useEffect`, `useLayoutEffect` or `useInsertionEffect`; ESLint fails on them (`frontend/eslint.config.js`). Effects live only in named hooks in `frontend/src/lib/effects/`. Use this table instead of an effect:
@@ -790,9 +791,14 @@ Components do not call `useEffect`, `useLayoutEffect` or `useInsertionEffect`; E
 - Effect hooks are banned outside `frontend/src/lib/effects/` (ESLint `no-restricted-imports` and `no-restricted-syntax`); what to use instead: `docs/development.md`, "Effects".
 ```
 
-- [ ] **Step 5:** spec: replace the section 5 paragraph starting `Part 2 (PW-81):` with `Part 2 (PW-81): converts or moves the 18 remaining calls and deletes the baseline; the fixture test checks that no effect hook is named outside the folder. Plan: docs/plans/2026-11-22-no-use-effect-part2.md (hook names there replace the candidates in section 3).`
+- [ ] **Step 5:** spec `docs/specs/2026-11-22-no-use-effect.md`:
+  - header: the `Plan:` line becomes `` Plan: `docs/plans/2026-11-22-no-use-effect-part1.md`, `docs/plans/2026-11-22-no-use-effect-part2.md` ``
+  - section 0: `Part 2 empties the baseline.` becomes `Part 2 deletes the baseline.`
+  - section 2: delete the `effectBaselineOverride` object from the code block, and in the rules list replace "`effectsFolder` and `effectBaselineOverride` keep" with "`effectsFolder` keeps" and "No file in those two sets" with "No file in the folder"; "inside the folder and baseline too" becomes "inside the folder too"
+  - section 4: replace the three "kept for part 2" rows with the four rows of Step 3
+  - section 5: the paragraph starting `Part 2 (PW-81):` becomes `Part 2 (PW-81): converts or moves the 18 remaining calls and deletes the baseline; the fixture test checks that no effect hook is named outside the folder. Hook names in the part 2 plan replace the candidates in section 3.`
 - [ ] **Step 6:** `npm run lint && npm test && npm run e2e` (ports per `docs/development.md`, "Browser tests"). Expected: all PASS.
-- [ ] **Step 7:** commit:
+- [ ] **Step 7:** commit (git commands here and below run from the repo root):
 
 ```bash
 git add frontend/src frontend/eslint.config.js docs/development.md AGENTS.md docs/specs/2026-11-22-no-use-effect.md
@@ -809,7 +815,7 @@ git commit -m "PW-81: move the last effects into src/lib/effects and drop the ba
   - `ThinkingSequence.jsx`: keep none of the old blocks; add one line above the component: `// The parent keeps this one instance mounted from intro to wait: a second instance would visibly wipe and restart the log.`
   - `TypedMarkdown.jsx`: the `Each token is a word` block.
   - `Diagram.jsx`: `Site palette` line; in the component header keep only `// Mermaid is heavy: imported only when a diagram first renders.`; keep the sanitised-svg line.
-  - `FredbotPanel.jsx`: keep the focus reason and the cold-start reason (move it above `useAbortable`, two lines: `// Warm-up ping: the backend scales to zero and needs a cold start (agent build, MCP tools) before it answers.`), and the token-delta reason above `useScrollToBottom` (`// Not keyed on content length: every token delta would fight a manual scroll-up.`).
+  - `FredbotPanel.jsx`: add above `showIntro`: `// Unmounting the intro before it ends skips onDone, which would leave the reply hidden and no prompt.`; add above `useSubscription`: `// A failed run sends no reply, so only this gives the prompt back.`; keep the focus reason and the cold-start reason (move it above `useAbortable`, two lines: `// Warm-up ping: the backend scales to zero and needs a cold start (agent build, MCP tools) before it answers.`), and the token-delta reason above `useScrollToBottom` (`// Not keyed on content length: every token delta would fight a manual scroll-up.`).
   - `useToolTimings.js`: header becomes `// Frontend tools send no result event, so they never get a time.`
   - `useBlogAvailable.js`: header keeps the cold-API reason and "an empty list or a 404 is an answer, not a failure".
 - [ ] **Step 2:** `npm run lint && npm test`. Expected: PASS.
@@ -818,5 +824,5 @@ git commit -m "PW-81: move the last effects into src/lib/effects and drop the ba
 ## Task 9: Status and PR
 
 - [ ] **Step 1:** branch audit (`auditing-branch-changes`), then `./scripts/ci-local.sh`, push, `gh pr create --draft`. The PR description holds "The 18 calls" table and the `Comments:` lines.
-- [ ] **Step 2:** set the spec header to `Status: done (PR #n)` for this PR and this plan's to the same; commit `PW-81: spec and plan status`; push.
+- [ ] **Step 2:** set the spec header to `Status: done (PR #145, PR #n)` with this PR's number, and this plan's to `Status: done (PR #n)`; commit `PW-81: spec and plan status`; push.
 - [ ] **Step 3:** follow the workspace loop (draft checks, `gh pr ready`, watch, hand over).

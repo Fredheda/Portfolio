@@ -22,6 +22,9 @@ flowchart TB
   new -->|runs requests to| server
   cfg -->|errors outside src/lib/effects| callers
   fixture -->|lints with| cfg
+  linkStyle 0,2,4 stroke:#15803d
+  linkStyle 1,3 stroke:#6b7280
+  linkStyle 5,6 stroke:#b45309
   legend[Legend: green new, amber changed, grey unchanged]:::unchanged
   classDef new fill:#dcfce7,stroke:#15803d,color:#14532d
   classDef changed fill:#fef3c7,stroke:#b45309,color:#451a03
