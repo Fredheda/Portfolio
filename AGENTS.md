@@ -36,9 +36,10 @@ cd backend && poetry run pytest -v && poetry run pyright
 - **Deploy apps** and **Deploy functions** workflows (`main` only; every run waits for the owner's approval in the `production` environment).
 - Their laptop twins `./scripts/ship.sh` and `./scripts/deploy-mcp-tools.sh`.
 - `./scripts/redeploy.sh` rolls the apps to existing images; `./scripts/build-push.sh` runs a billed build in the shared registry.
-- `./infra/deploy.sh` runs Bicep and defaults its image tag to local `HEAD`: pass the deployed SHA.
-- `./scripts/setup-github-deploy.sh`, `setup-github-apps-deploy.sh` and `setup-acr-purge.sh` change identities, secrets or the registry (`acr purge` deletes permanently); `deploy-functions.sh`, `ci-azure-login.sh` and `wait-healthy.sh` act on Azure and run only inside the workflows.
-- `data/populate_index.py` has no `__main__` guard: importing it, or any test that does, re-embeds every chunk and upserts the live index.
+- `./infra/deploy.sh` runs Bicep and writes the `.env` secrets to Azure; it defaults its image tag to local `HEAD`: pass the deployed SHA.
+- `./scripts/setup-github-deploy.sh`, `setup-github-apps-deploy.sh` and `setup-acr-purge.sh` change identities, role assignments, the `production` environment, repo secrets or the registry (`acr purge` deletes permanently).
+- `deploy-functions.sh`, `ci-azure-login.sh` and `wait-healthy.sh` act on Azure and run only inside the workflows.
+- `data/populate_index.py` has no `__main__` guard: importing it, or any test that does, deletes all documents in the live index, then re-embeds and uploads every chunk. Never import `IndexCreator` in a test either.
 - A merge deploys nothing. A `content/site-content.json` change needs both deploys on the same SHA (`deployment/README.md`).
 
 ## Security invariants
@@ -49,14 +50,15 @@ cd backend && poetry run pytest -v && poetry run pyright
 - Only fixed texts (`GENERIC_RUN_ERROR`, `SEARCH_UNAVAILABLE`) and the exception type plus HTTP status go out. `SafeErrorAgent` (`backend/agent/safe_errors.py`) keeps an `ag-ui-langgraph` bump safe.
 - No visitor message or reply is stored or logged.
 - The blog identity `id-portfolio-blogread` holds no Azure role; `backend/blog/media.py` fetches only https URLs on exact hosts in `BLOG_MEDIA_HOSTS`, never follows redirects and checks the content type, because the signed URL comes from another service.
-- `server.js` rate-limits `/api/copilotkit` runs, `/api/warmup` and `/api/blog/*`; the backend and `server.js` listen on loopback unless the image sets `HOST`.
+- `server.js` rate-limits `/api/copilotkit` runs, `/api/warmup` and `/api/blog/*`.
+- `python main.py` and `server.js` listen on loopback unless `HOST` is set; the images listen on all interfaces.
 
 ## Gotchas
 
 - `backend/agent/system_prompt.md` is the model's only source for tool descriptions: edit it when a tool is added, renamed or changed. A frontend tool's own `description` is not read.
 - The agent needs `reasoning_effort="none"` on `gpt-5.6-luna`: the model returns 400 on tool calls without it.
 - Page text comes only from `content/site-content.json` through `frontend/src/lib/content.js` (zod schema); never import the JSON directly.
-- `frontend/Dockerfile` must copy every local module `server.js` imports (`scripts/tests/test_frontend_image.py` fails otherwise).
+- `frontend/Dockerfile` must copy every local module `server.js` imports (`scripts/tests/test_frontend_image.py` fails otherwise). `routeLookup.js` reads own properties only, so a name such as `constructor` is never a route.
 - `frontend/package.json` `overrides.zod` and the `dependabot.yml` ignore of `@copilotkit/*` `>=1.85.0` belong together: `docs/development.md`, "Dependencies".
 - `e2e_backend/` stays outside `backend/` because the backend image copies all of `backend/`. Playwright CSS locators live in `e2e/selectors.js`.
 - `scripts/rules/` and the CI job `rules`, which the shared rules name, do not exist here yet.
