@@ -25,6 +25,8 @@ Backend values go in `Portfolio/.env` (the repo root, not a file inside `backend
 | `HOST` | backend (`python main.py`), frontend (`server.js`) | Listen address. Default `127.0.0.1` (loopback only). The frontend image sets `0.0.0.0`; the backend image's `CMD` passes `--host 0.0.0.0`. |
 | `azure_search_endpoint`, `azure_index_name`, `azure_search_api_key` | `mcp-tools/`, `data/` | Not backend variables. `mcp-tools/` uses them for the vector query behind `retrieve_information`, and `data/` uses them to build the index. |
 
+Test seams (production sets none): `build_graph(model, moderation_client)` and `create_app(build, blog)` in the backend; `RUN_RATE_LIMIT`, `WARMUP_RATE_LIMIT` and `BLOG_RATE_LIMIT` in `server.js` (defaults 5, 10 and 120 per minute).
+
 The frontend reads `BACKEND_URL` from `frontend/.env` (gitignored). `server.js` reads it at runtime, not the browser bundle. Set it to `http://127.0.0.1:8000` for local runs (the backend listens on IPv4 loopback only). When deployed, it defaults to `http://ca-portfolio-backend`, which Bicep sets.
 
 ## Run everything
@@ -143,20 +145,45 @@ Projects:
 - `full-stack` also drives the blog pages (`blog-pages.spec.js`, and `blog-nav.spec.js` for the header Blog link) against the fake blog read API.
 - `a11y`: axe on `/`, a project page, `/privacy-policy`, the blog list and a blog post with every rule on, once finite animations have finished. Fails on serious or critical issues.
 
-Tests run one at a time because they share the backend's call log. Two runs at once on one machine (two worktrees) must use different ports: set `E2E_WEB_PORT` (default 3210), `E2E_BACKEND_PORT` (8210) and `E2E_MCP_PORT` (8211) to three distinct values from 1024 to 65535, for example `E2E_WEB_PORT=3310 E2E_BACKEND_PORT=8310 E2E_MCP_PORT=8311 ./scripts/ci-local.sh`; on the same ports Playwright attaches to the other run's servers. Test rules (locators in `e2e/selectors.js`, why `e2e_backend/` sits outside `backend/`, no duplicate coverage): `AGENTS.md`, "Commands".
+Tests run one at a time because they share the backend's call log. Two runs at once on one machine (two worktrees) must use different ports: set `E2E_WEB_PORT` (default 3210), `E2E_BACKEND_PORT` (8210) and `E2E_MCP_PORT` (8211) to three distinct values from 1024 to 65535, for example `E2E_WEB_PORT=3310 E2E_BACKEND_PORT=8310 E2E_MCP_PORT=8311 ./scripts/ci-local.sh`; on the same ports Playwright attaches to the other run's servers. Test rules: CSS locators live in `e2e/selectors.js` and ESLint rejects `.locator(` in spec files. `e2e_backend/` sits outside `backend/` because the backend image copies all of `backend/`.
 
 ### CI
 
-`.github/workflows/ci.yml` runs all of the above on every pull request, and on nothing else (a push to `main` runs no CI). Job ids, the draft-first rule, the docs-only skip and the checks the `main` ruleset requires: `AGENTS.md`, "Commands". `./scripts/ci-local.sh` runs every check CI runs, in the same order; get it green before `gh pr ready`. Images are built by the **Deploy apps** workflow, not by CI (see [deployment/github.md](../deployment/github.md)).
+`.github/workflows/ci.yml` runs all of the above on every pull request, and on nothing else (a push to `main` runs no CI). `./scripts/ci-local.sh` runs every check CI runs, in the same order; get it green before `gh pr ready`. Images are built by the **Deploy apps** workflow, not by CI (see [deployment/github.md](../deployment/github.md)).
 
-Security scans live in `.github/workflows/security.yml`; jobs, what blocks and local commands: `AGENTS.md`, "Security checks".
+- A draft PR runs the light jobs (`changes`, `backend`, `mcp-tools-test`, `deploy-scripts-test`, `data`, `frontend` without its build). `e2e`, the frontend build and the AI review wait for ready.
+- `scripts/changed-areas.sh` (job `changes`) skips the heavy jobs for a docs-only PR (root Markdown, `docs/`, `deployment/`; not `backend/agent/system_prompt.md`, which is runtime input). It sets `data=true`, the only trigger of the `data` job (the offline `data/` tests), when a PR touches `data/`, a workflow or a script.
+- Required checks on `main` (ruleset `main-protect`): `backend`, `mcp-tools-test`, `deploy-scripts-test`, `frontend`, `e2e`, `gitleaks`, `bandit`, `workflow-lint`. A skipped job passes. `pip-audit`, `npm-audit` and `codeql` are not required. A job-id change needs a ruleset update in the same change.
+- `gh pr ready` cancels a run in flight; its cancelled required checks keep the PR BLOCKED until `gh run rerun`.
+- npm is pinned (`npm install -g npm@12.2.2`) in both `frontend/Dockerfile` stages and the jobs `frontend`, `e2e` and `npm-audit`; bump all of them together. `scripts/tests/test_npm_pin.py` fails on a missing or differing pin; Dependabot does not bump it. `ci-local.sh` uses the installed npm.
+
+### Security checks
+
+`.github/workflows/security.yml` runs on PRs and weekly (Mon 05:23 UTC), never on a push to `main`. `gitleaks` and `workflow-lint` run on every PR push; the rest run when the PR is ready. Job ids are stable (required-checks ruleset).
+
+| Job | Blocks PR? | Run locally |
+|---|---|---|
+| `gitleaks` | yes | `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner` |
+| `workflow-lint` | yes | `docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667` |
+| `bandit` (HIGH only) | yes | `uvx bandit@1.9.4 -r backend data mcp-tools scripts e2e_backend -lll -x backend/tests,mcp-tools/tests,scripts/tests,.venv` |
+| `pip-audit` | advisory on PRs, fails weekly | `poetry -C backend export --without-hashes -o /tmp/b.txt && uvx pip-audit@2.10.1 -r /tmp/b.txt --no-deps --disable-pip` (same for `data`); `uvx pip-audit@2.10.1 -r mcp-tools/requirements.txt` |
+| `npm-audit` | advisory on PRs, fails weekly | `cd frontend && npm audit --omit=dev --audit-level=high` |
+| `codeql` | no, findings in the Security tab | CI only |
+
+`pip-audit` audits the locked sets of `backend/` and `data/` (no install). Fix a finding, or add a dated ignore with the reason next to the command.
+
+### AI review
+
+`.github/workflows/claude-review.yml` posts a comment-only review on every push to a ready (non-draft) PR: security first (including sensitive detail in docs, specs and plans), a documentation check ("Docs: current" or findings) and advisory size and tests checks, ending with an advisory `Verdict:` line (`ready to merge` or `changes requested (N open)`). The owner can request one with a `@claude` comment on the PR or inline on a diff line (also on a draft). Each run draws on the Claude subscription usage limit. Token expiry and renewal: [deployment/expirations.md](../deployment/expirations.md).
 
 ## Dependencies
 
 - **Cooldown:** `frontend/.npmrc`, `backend/poetry.toml` and `data/poetry.toml` make npm and Poetry resolve only versions that are at least 14 days old, the same window as Dependabot. `npm ci` and `poetry install` are not affected: they install what the lockfiles name.
 - **A security fix younger than 14 days** is taken only on the owner's yes for that package and version, with a one-off command and no committed exclusion: `npm install <package>@<version> --min-release-age-exclude=<package>` or `POETRY_SOLVER_MIN_RELEASE_AGE_EXCLUDE=<package> poetry update <package>`.
 - **Exact pins:** Poetry is pinned in `.github/workflows/ci.yml`, `.github/workflows/security.yml` and `backend/Dockerfile`, pip in `scripts/compile-mcp-tools-requirements.sh`, `backend/Dockerfile`, `.github/workflows/ci.yml` and `scripts/ci-local.sh`; bump each set together. GitHub Actions are pinned by commit with the release as a comment; Dependabot updates them. Only the image applies the 14-day window to Poetry's own dependencies (`PIP_UPLOADED_PRIOR_TO`); the CI `pipx install` does not. `mcp-tools/requirements.txt` pins every package with `==` and has no hashes (exact pins under the 14-day window were chosen instead): regenerate it with `scripts/compile-mcp-tools-requirements.sh` (pip 26.2.2 under the window, Linux wheels, Python 3.13; the committed file is the constraint, so pinned versions stay, also after a Dependabot bump, new packages come from the window and `--upgrade` refreshes everything), review the diff and open a PR. CI's `pip check` proves the list complete; Dependabot bumps single pins.
-- **Docker images:** every `FROM` and every `docker run` image carries its digest (`image:tag@sha256:<digest>`; the tag stays for readability). Dependabot's docker ecosystem updates the digests in `backend/Dockerfile` and `frontend/Dockerfile`. The two `docker run` images in `.github/workflows/security.yml` (gitleaks, actionlint) are not covered by Dependabot: to bump one, resolve the new tag's index digest with `docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'` (Docker running) or the registry's manifest API (`HEAD /v2/<repo>/manifests/<tag>` with an anonymous pull token and the OCI and Docker index types in `Accept`; read the `Docker-Content-Digest` header), change it in `security.yml` and in the matching `AGENTS.md` table line, and let `scripts/tests/test_supply_chain.py` confirm.
+- **Docker images:** every `FROM` and every `docker run` image carries its digest (`image:tag@sha256:<digest>`; the tag stays for readability). Dependabot's docker ecosystem updates the digests in `backend/Dockerfile` and `frontend/Dockerfile`. The two `docker run` images in `.github/workflows/security.yml` (gitleaks, actionlint) are not covered by Dependabot: to bump one, resolve the new tag's index digest with `docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'` (Docker running) or the registry's manifest API (`HEAD /v2/<repo>/manifests/<tag>` with an anonymous pull token and the OCI and Docker index types in `Accept`; read the `Docker-Content-Digest` header), change it in `security.yml` and in the matching command in "Security checks", and let `scripts/tests/test_supply_chain.py` confirm.
+- **Dependabot** (`.github/dependabot.yml`): monthly version updates, one grouped PR per ecosystem (pip for `backend/`, `data/`, `mcp-tools/`; npm for `frontend/`; GitHub Actions; Docker for both Dockerfiles), label `dependencies`, 14-day cooldown. Major bumps are ignored for pip, npm and Docker and done by hand; the Python image also ignores minor bumps (the backend requires Python 3.13). Security-update PRs are separate: not grouped, no cooldown. Dependabot PRs get no secrets, so the AI review skips them; CI and `security.yml` run as usual.
+- **zod:** `frontend/package.json` `overrides.zod` forces zod 4 over CopilotKit's zod 3, because no zod 3 release fixes GHSA-mrhx-c7xc-m3w5. The e2e chat flow is the gate; keep the override's range equal to the direct `zod` dependency (npm rejects a mismatch). `@copilotkit/*` 1.85 and later pull `@a2ui/web_core` 0.15, which needs zod 3 and crashes the provider at load under the override, so `dependabot.yml` ignores `>=1.85.0`; lift it when `@a2ui/web_core` supports zod 4. `vite` is a dev dependency (build only, not in the runtime image).
 - `scripts/tests/test_supply_chain.py` fails the PR when one of these rules is broken.
 
 ## Making a change
