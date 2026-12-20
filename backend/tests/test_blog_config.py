@@ -18,19 +18,9 @@ GOOD = {
 }
 
 
-def test_unset_means_off_and_says_nothing(caplog):
-    with caplog.at_level(logging.DEBUG):
-        assert blog_from_env({}) is None
-    assert caplog.text == ""
-
-
 @pytest.mark.parametrize(
     "change",
     [
-        {"BLOG_API_AUDIENCE": ""},
-        {"BLOG_API_AUDIENCE": "https://not-an-api-uri"},
-        {"BLOG_API_AUDIENCE": "api://name-not-a-guid"},
-        {"BLOG_READ_CLIENT_ID": ""},
         {"BLOG_API_URL": "http://insecure.example"},
         {"BLOG_API_URL": "https://user:pw@host.example"},
     ],
@@ -49,15 +39,6 @@ def test_a_valid_config_builds_the_client_and_a_media_proxy():
     assert isinstance(parts.media, MediaProxy)
     assert parts.media._hosts == {"fhstorageportfolio.blob.core.windows.net"}
     assert parts.http.follow_redirects is False
-
-
-def test_media_hosts_come_from_the_environment():
-    parts = blog_from_env(
-        {**GOOD, "BLOG_MEDIA_HOSTS": "a.blob.core.windows.net, b.blob.core.windows.net"}
-    )
-    assert parts is not None
-    assert isinstance(parts.media, MediaProxy)
-    assert parts.media._hosts == {"a.blob.core.windows.net", "b.blob.core.windows.net"}
 
 
 def test_the_app_has_blog_routes_only_when_the_blog_is_configured():

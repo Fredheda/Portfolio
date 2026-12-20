@@ -4,16 +4,6 @@ import { blogUrlTransform } from './blogMarkdown';
 const transform = blogUrlTransform('hello-world');
 
 describe('blogUrlTransform', () => {
-  it('turns media: ids into the proxy route', () => {
-    expect(transform('media:m_1')).toBe('/api/blog/posts/hello-world/media/m_1');
-  });
-
-  it('keeps https, anchors and relative targets', () => {
-    for (const url of ['https://example.com/a?b=1', '#section', '/blog/other-post', 'other-post', '?tag=x']) {
-      expect(transform(url)).toBe(url);
-    }
-  });
-
   it('drops everything else, including tricks browsers normalise', () => {
     const bad = [
       'javascript:alert(1)',

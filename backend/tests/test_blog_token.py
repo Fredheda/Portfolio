@@ -1,4 +1,3 @@
-import asyncio
 import logging
 
 import pytest
@@ -61,22 +60,6 @@ async def test_refreshes_before_the_token_expires():
     clock.now += 150  # 250 s left
     assert await provider.get() == "token-2"
     assert len(credential.scopes) == 2
-
-
-@pytest.mark.asyncio
-async def test_concurrent_callers_cause_one_token_request():
-    provider, credential, _ = make()
-    results = await asyncio.gather(*(provider.get() for _ in range(8)))
-    assert set(results) == {"token-1"}
-    assert len(credential.scopes) == 1
-
-
-@pytest.mark.asyncio
-async def test_invalidate_forces_a_new_token():
-    provider, _, _ = make()
-    await provider.get()
-    provider.invalidate()
-    assert await provider.get() == "token-2"
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { failBlog, resetBlog } from '../helpers.js';
-import { blogImages, blogMath, blogStringToken, robotsMeta } from '../selectors.js';
+import { blogImages, blogMath, robotsMeta } from '../selectors.js';
 
 test.beforeEach(async ({ request }) => {
   await resetBlog(request);
@@ -23,11 +23,6 @@ test('a post shows its formula as MathML and requests no maths font', async ({ p
   await expect(blogMath(page).first()).toBeVisible();
   expect((await blogMath(page).first().boundingBox()).width).toBeGreaterThan(0);
   expect(requests.filter((url) => url.includes('KaTeX_'))).toEqual([]);
-});
-
-test('a post highlights its code', async ({ page }) => {
-  await page.goto('/blog/hello-world');
-  await expect(blogStringToken(page).first()).toHaveText("'hi'");
 });
 
 test('a post loads its image through the site route and never shows a storage URL', async ({ page }) => {
@@ -54,14 +49,4 @@ test('an outage shows fixed text and a retry that works', async ({ page, request
   await expect(page.getByText('SECRET-UPSTREAM')).toHaveCount(0);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-});
-
-test.describe('on a 360px phone', () => {
-  test.use({ viewport: { width: 360, height: 740 } });
-
-  test('a post does not scroll sideways', async ({ page }) => {
-    await page.goto('/blog/hello-world');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hello world' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  });
 });

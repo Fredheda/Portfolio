@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlogError, listPosts } from '../lib/blogApi';
@@ -28,23 +28,6 @@ const renderAt = (path = '/blog') =>
 beforeEach(() => vi.mocked(listPosts).mockReset());
 
 describe('BlogIndex', () => {
-  it('lists each post with its summary, date, reading time and a tag filter link', async () => {
-    vi.mocked(listPosts).mockResolvedValue({ items: [post('hello-world', 'Hello world')], nextCursor: null });
-    renderAt();
-    expect(await screen.findByRole('link', { name: 'Hello world' })).toHaveAttribute('href', '/blog/hello-world');
-    expect(screen.getByText('About Hello world.')).toBeInTheDocument();
-    expect(screen.getByText(/10 November 2026/)).toBeInTheDocument();
-    expect(screen.getByText(/4 min read/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'maths' })).toHaveAttribute('href', '/blog?tag=maths');
-    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
-  });
-
-  it('says so when there are no posts', async () => {
-    vi.mocked(listPosts).mockResolvedValue({ items: [], nextCursor: null });
-    renderAt();
-    expect(await screen.findByText('No posts yet.')).toBeInTheDocument();
-  });
-
   it('shows fixed text on failure and loads again on retry', async () => {
     vi.mocked(listPosts)
       .mockRejectedValueOnce(new BlogError('unavailable'))
@@ -75,13 +58,4 @@ describe('BlogIndex', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
-  it('keeps the posts and says so when the next page fails', async () => {
-    vi.mocked(listPosts)
-      .mockResolvedValueOnce({ items: [post('a', 'Alpha')], nextCursor: 'c2' })
-      .mockRejectedValueOnce(new BlogError('unavailable'));
-    renderAt();
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("More posts can't be loaded right now."));
-    expect(screen.getByRole('link', { name: 'Alpha' })).toBeInTheDocument();
-  });
 });

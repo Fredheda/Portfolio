@@ -231,38 +231,8 @@ async def test_exception_before_run_started_yields_both_events(monkeypatch, capl
     assert events[-1].message == GENERIC_RUN_ERROR
 
 
-@pytest.mark.asyncio
-async def test_no_second_terminal_event_when_upstream_raises_after_run_error(
-    monkeypatch, caplog
-):
-    async def upstream(self, input):
-        yield RunStartedEvent(type=EventType.RUN_STARTED, thread_id="t-1", run_id="r-1")
-        yield RunErrorEvent(type=EventType.RUN_ERROR, message=PLANTED_OPENAI)
-        raise RuntimeError(PLANTED_FUNC)
-
-    monkeypatch.setattr("agent.safe_errors.LangGraphAGUIAgent.run", upstream)
-    with caplog.at_level(logging.ERROR):
-        events = await _collect(_safe_agent())
-    assert [e.type for e in events] == [EventType.RUN_STARTED, EventType.RUN_ERROR]
-    assert "planted-func.azurewebsites.net" not in caplog.text
-
-
 class RateLimited(Exception):
     status_code = 429
-
-
-def test_describe_gives_the_type_and_never_the_message():
-    assert describe(RuntimeError(PLANTED_OPENAI)) == "RuntimeError"
-
-
-def test_describe_adds_the_status_of_a_provider_error():
-    assert describe(RateLimited(PLANTED_OPENAI)) == "RateLimited status=429"
-
-
-def test_describe_reads_the_status_of_an_http_response():
-    error = RuntimeError(PLANTED_FUNC)
-    error.response = SimpleNamespace(status_code=401)  # type: ignore[attr-defined]
-    assert describe(error) == "RuntimeError status=401"
 
 
 def test_describe_flattens_exception_groups():

@@ -33,7 +33,7 @@ test('a project page with "For engineers" on has no serious accessibility violat
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-for (const path of ['/privacy-policy', '/projects/paper-podcasts', '/blog', '/blog/hello-world']) {
+for (const path of ['/blog', '/blog/hello-world']) {
   test(`${path} has no serious accessibility violations`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

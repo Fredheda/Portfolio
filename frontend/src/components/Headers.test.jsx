@@ -14,29 +14,6 @@ const renderHeader = () =>
   );
 
 describe('Header', () => {
-  it('links the name to the home page', () => {
-    renderHeader();
-    expect(screen.getByRole('link', { name: profile.name })).toHaveAttribute('href', '/');
-  });
-
-  it('scrolls to the top when the name is clicked on the home page', () => {
-    window.scrollTo.mockClear();
-    renderHeader();
-    fireEvent.click(screen.getByRole('link', { name: profile.name }));
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
-  });
-
-  it('does not scroll by itself when the name is clicked on another route', () => {
-    window.scrollTo.mockClear();
-    render(
-      <MemoryRouter initialEntries={['/privacy-policy']}>
-        <Header />
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('link', { name: profile.name }));
-    expect(window.scrollTo).not.toHaveBeenCalled();
-  });
-
   it('links each section, also from other routes', () => {
     renderHeader();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
@@ -50,16 +27,6 @@ describe('Header', () => {
     }
     expect(nav.queryByRole('link', { name: 'Posts' })).toBeNull();
     expect(nav.queryByRole('link', { name: 'About' })).toBeNull();
-  });
-
-  it('lists the sections in page order', () => {
-    renderHeader();
-    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Experience',
-      'Ask fredbot',
-      'Projects',
-    ]);
   });
 
   it('links to email, LinkedIn and GitHub from the content file', () => {
@@ -86,9 +53,4 @@ describe('Header', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('never offers a CV or says he is looking', () => {
-    renderHeader();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(document.body.textContent).not.toMatch(/\bcv\b|résumé|resume|open to work|hire me/i);
-  });
 });

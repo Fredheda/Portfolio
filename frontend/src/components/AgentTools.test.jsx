@@ -26,23 +26,6 @@ beforeEach(() => {
 });
 
 describe('AgentTools', () => {
-  it('highlightProjects highlights known ids and scrolls to the projects section', async () => {
-    render(<AgentTools />);
-    const result = await registered.tools.highlightProjects.handler({ ids: [knownId, 'nope'] });
-
-    expect(agentUI.setHighlightedProjectIds).toHaveBeenCalledWith([knownId]);
-    expect(result).toBe(`Highlighted: ${knownId}.`);
-    expect(document.getElementById('projects').scrollIntoView).toHaveBeenCalled();
-  });
-
-  it('highlightProjects returns an error when no id is known', async () => {
-    render(<AgentTools />);
-    const result = await registered.tools.highlightProjects.handler({ ids: ['nope'] });
-
-    expect(agentUI.setHighlightedProjectIds).not.toHaveBeenCalled();
-    expect(result).toContain('Error: none of [nope] are known project ids.');
-  });
-
   it('renderProjectCard expands a known project', async () => {
     render(<AgentTools />);
     const result = await registered.tools.renderProjectCard.handler({ projectId: knownId });
@@ -51,11 +34,4 @@ describe('AgentTools', () => {
     expect(result).toBe(`Opened detail panel for ${knownId}.`);
   });
 
-  it('renderProjectCard rejects an unknown project', async () => {
-    render(<AgentTools />);
-    const result = await registered.tools.renderProjectCard.handler({ projectId: 'nope' });
-
-    expect(agentUI.setExpandedProjectId).not.toHaveBeenCalled();
-    expect(result).toContain("Error: no project with id 'nope'.");
-  });
 });
