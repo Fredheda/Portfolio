@@ -117,3 +117,12 @@ test('chat runs allow five a minute', async ({ prodServer }) => {
   }
   expect((await run()).status()).toBe(429);
 });
+
+test('responses carry the security headers', async ({ prodServer }) => {
+  const headers = (await prodServer.get('/')).headers();
+  expect(headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains; preload');
+  expect(headers['x-frame-options']).toBe('DENY');
+  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['x-xss-protection']).toBe('1; mode=block');
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+});

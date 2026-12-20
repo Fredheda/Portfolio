@@ -140,7 +140,7 @@ From `frontend/`: `npm run e2e`. The first time, run `npx playwright install chr
 
 Projects:
 
-- `server`: each test spawns its own `server.js` at production settings (both rate limits, per-route titles and link-preview tags, no KaTeX font in the build, and that it listens on loopback only: a connection to the machine's LAN address is refused).
+- `server`: each test spawns its own `server.js` at production settings (security headers, both rate limits, per-route titles and link-preview tags, no KaTeX font in the build, and that it listens on loopback only: a connection to the machine's LAN address is refused).
 - `full-stack`: browser and AG-UI protocol tests, plus the pages: header navigation, hash links from other routes, the diagram per project, a blog post's maths and image.
 - `full-stack` also drives the blog pages (`blog-pages.spec.js`, and `blog-nav.spec.js` for the header Blog link) against the fake blog read API.
 - `a11y`: axe on `/`, a project page with "For engineers" on, the blog list and a blog post with every rule on, once finite animations have finished. Fails on serious or critical issues.
