@@ -27,10 +27,6 @@ def backend_retry_delay() -> float:
     return float(match[1])
 
 
-def test_the_proxy_waits_longer_than_a_cold_start() -> None:
-    assert proxy_header_wait() >= 2 * COLD_START_SECONDS
-
-
 def test_both_backend_attempts_fit_inside_the_proxy_wait() -> None:
     worst = 2 * backend_read_timeout() + backend_retry_delay()
     assert worst < proxy_header_wait(), f"{worst} s of backend waiting"

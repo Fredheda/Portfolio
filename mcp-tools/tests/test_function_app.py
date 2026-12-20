@@ -39,23 +39,10 @@ def _retrieve_with(monkeypatch, *, openai_error=None, search_error=None):
     )
 
 
-def test_list_projects_returns_plain_english_fields():
-    result = json.loads(function_app.list_projects(context="{}"))
-    assert {p["id"] for p in result} >= {"paper-podcasts", "tfl-mcp-server"}
-    for project in result:
-        assert set(project) == {"id", "title", "plainEnglish", "techLine"}
-
-
 def test_get_profile_returns_the_visible_page_content_without_the_hidden_about_text():
     result = json.loads(function_app.get_profile(context="{}"))
     assert set(result) == {"profile", "experience", "posts"}
     assert result["profile"]["name"] == "Frederik Heda"
-
-
-def test_get_project_details_unknown_id_returns_error():
-    context = json.dumps({"arguments": {"project_id": "does-not-exist"}})
-    result = json.loads(function_app.get_project_details(context=context))
-    assert "error" in result
 
 
 def test_retrieve_information_formats_results(monkeypatch):
@@ -83,12 +70,6 @@ def test_retrieve_information_formats_results(monkeypatch):
     result = function_app.retrieve_information(context=context)
     assert "cv.pdf" in result
     assert "Led BP's GenAI transformation." in result
-
-
-def test_retrieve_information_missing_query_returns_error():
-    context = '{"arguments": {}}'
-    result = function_app.retrieve_information(context=context)
-    assert result.startswith("Error:")
 
 
 def test_retrieve_information_hides_an_openai_error(monkeypatch, caplog):

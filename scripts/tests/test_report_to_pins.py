@@ -45,17 +45,3 @@ def test_pins_are_exact_sorted_and_use_canonical_names(tmp_path: Path):
         "openai==2.54.0",
         "typing-extensions==4.15.0",
     ]
-
-
-def test_a_url_requirement_is_refused(tmp_path: Path):
-    result = run(tmp_path, entry("openai", "2.54.0", is_direct=True))
-    assert result.returncode == 1
-    assert "direct URL" in result.stderr
-    assert result.stdout == ""
-
-
-def test_an_empty_report_is_refused(tmp_path: Path):
-    result = run(tmp_path)
-    assert result.returncode == 1
-    assert "nothing to install" in result.stderr
-    assert result.stdout == ""

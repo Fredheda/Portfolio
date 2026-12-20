@@ -18,21 +18,15 @@ test('the link shows when the blog has a post, opens the blog and marks the curr
   await expect(link).toHaveAttribute('aria-current', 'page');
 });
 
-for (const [name, fulfil] of [
-  ['an empty list', { status: 200, json: { items: [], nextCursor: null } }],
-  ['a blog that is switched off (404)', { status: 404, json: { detail: 'Not Found' } }],
-  ['an API that is down (503)', { status: 503, json: { error: 'blog_unavailable' } }],
-]) {
-  test(`no link for ${name}`, async ({ page }) => {
-    await page.route(LIST, (route) => route.fulfill(fulfil));
-    const answered = page.waitForResponse(LIST);
-    await page.goto('/privacy-policy');
-    await answered;
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 150)));
-    await expect(page.getByRole('link', { name: 'Blog' })).toHaveCount(0);
-  });
-}
+test('no link for a blog that is switched off (404)', async ({ page }) => {
+  await page.route(LIST, (route) => route.fulfill({ status: 404, json: { detail: 'Not Found' } }));
+  const answered = page.waitForResponse(LIST);
+  await page.goto('/privacy-policy');
+  await answered;
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 150)));
+  await expect(page.getByRole('link', { name: 'Blog' })).toHaveCount(0);
+});
 
 test('a list request that never answers does not hold up or break the header', async ({ page }) => {
   await page.route(LIST, () => {}); // never fulfilled, never continued

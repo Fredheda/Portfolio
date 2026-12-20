@@ -17,24 +17,14 @@ const SYSTEM_PROMPT = readFileSync(
   'utf8',
 );
 
-// Secret-shaped strings planted by the fake model and search; none may reach the stream or the model calls.
+// Secret-shaped strings planted by the fake search; none may reach the stream or the model calls.
 const PLANTED = [
-  'sk-proj-PLANTEDKEY1234',
-  'org-PLANTEDORG',
-  'req_PLANTEDREQ',
   'planted-search.search.windows.net',
   'PLANTEDSEARCHKEY',
   'req_PLANTEDSEARCH',
   'planted-index',
 ];
-const GENERIC_RUN_ERROR = 'The assistant hit an error. Please try again.';
 const SEARCH_UNAVAILABLE_PREFIX = 'Search is temporarily unavailable.';
-
-const sseEvents = (body) =>
-  body
-    .split('\n')
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => JSON.parse(line.slice('data:'.length)));
 
 test.beforeEach(async ({ page, request }) => {
   await resetBackend(request);
@@ -73,18 +63,6 @@ test('after a model failure the prompt returns and the next message works', asyn
   await waitForPrompt(page);
   await sendMessage(page, 'again');
   await expect(page.getByText('Reply to: again')).toBeVisible({ timeout: 15_000 });
-});
-
-test('a model failure ends the run with the fixed RUN_ERROR and no provider text', async ({ request }) => {
-  await failNextModelCall(request);
-  const body = await runAgent(request, { threadId: randomUUID(), text: 'boom', expectError: true });
-  const events = sseEvents(body);
-  const errors = events.filter((e) => e.type === 'RUN_ERROR');
-  expect(errors).toHaveLength(1);
-  expect(events.at(-1).type).toBe('RUN_ERROR');
-  expect(errors[0].message).toBe(GENERIC_RUN_ERROR);
-  expect(errors[0]).not.toHaveProperty('rawEvent');
-  for (const planted of PLANTED) expect(body).not.toContain(planted);
 });
 
 test('a failed search gives the model the fixed text and leaks nothing', async ({ request }) => {

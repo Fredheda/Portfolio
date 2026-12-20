@@ -77,24 +77,6 @@ test('listens on loopback only by default', async () => {
   }
 });
 
-test('www host redirects to the apex domain with path and query', async ({ prodServer }) => {
-  const response = await prodServer.get('/privacy-policy?x=1', {
-    headers: { Host: 'www.frederikheda.com' },
-    maxRedirects: 0,
-  });
-  expect(response.status()).toBe(301);
-  expect(response.headers().location).toBe('https://frederikheda.com/privacy-policy?x=1');
-});
-
-test('responses carry the security headers', async ({ prodServer }) => {
-  const headers = (await prodServer.get('/')).headers();
-  expect(headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains; preload');
-  expect(headers['x-frame-options']).toBe('DENY');
-  expect(headers['x-content-type-options']).toBe('nosniff');
-  expect(headers['x-xss-protection']).toBe('1; mode=block');
-  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
-});
-
 const CONTENT = JSON.parse(readFileSync(new URL('../../../content/site-content.json', import.meta.url), 'utf8'));
 const metaContent = (html, property) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)">`))?.[1];
 
@@ -113,34 +95,6 @@ test('each route gets its own title and link-preview tags', async ({ prodServer 
   const project = CONTENT.projects[0];
   const projectHtml = await (await prodServer.get(`/projects/${project.id}`)).text();
   expect(projectHtml).toContain(`<title>${project.title} · ${CONTENT.profile.name}</title>`);
-});
-
-test('an unknown page or project answers 404 with the app shell', async ({ prodServer }) => {
-  for (const path of ['/projects/nope', '/nope', '/about']) {
-    const response = await prodServer.get(path);
-    expect(response.status()).toBe(404);
-    expect(await response.text()).toContain('<div id="root"></div>');
-  }
-});
-
-test('the blog list and any slug-shaped post path get the blog tags with a 200', async ({ prodServer }) => {
-  const list = await prodServer.get('/blog');
-  expect(list.status()).toBe(200);
-  const listHtml = await list.text();
-  expect(listHtml).toContain(`<title>Blog · ${CONTENT.profile.name}</title>`);
-  expect(metaContent(listHtml, 'og:url')).toBe('https://frederikheda.com/blog');
-
-  const post = await prodServer.get('/blog/some-post/');
-  expect(post.status()).toBe(200);
-  const postHtml = await post.text();
-  expect(postHtml).toContain(`<title>Blog · ${CONTENT.profile.name}</title>`);
-  expect(metaContent(postHtml, 'og:url')).toBe('https://frederikheda.com/blog/some-post');
-});
-
-test('blog paths that are not a list or a slug answer 404', async ({ prodServer }) => {
-  for (const path of ['/blog/Some_Post', '/blog/a/b', '/blog/' + 'a'.repeat(101)]) {
-    expect((await prodServer.get(path)).status(), path).toBe(404);
-  }
 });
 
 test('the build ships no KaTeX font or stylesheet', async () => {

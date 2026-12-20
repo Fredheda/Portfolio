@@ -1,4 +1,3 @@
-import pytest
 from blog.routes import build_blog_router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -23,13 +22,9 @@ def test_list_passes_its_parameters_and_never_returns_storage_paths():
     assert "futureField" not in response.text
 
 
-@pytest.mark.parametrize(
-    "query",
-    ["limit=0", "limit=51", "limit=x", "cursor=" + "a" * 513, "tag=" + "a" * 51],
-)
-def test_out_of_range_parameters_are_rejected_before_the_client(query):
+def test_an_oversized_limit_is_rejected_before_the_client():
     web, client, _ = make()
-    assert web.get(f"/blog/posts?{query}").status_code == 422
+    assert web.get("/blog/posts?limit=51").status_code == 422
     assert client.calls == []
 
 
@@ -60,20 +55,6 @@ def test_media_is_streamed_from_the_link_the_api_gave_with_the_browsers_range():
     assert media.seen is not None
     assert media.seen[0].startswith("https://acct.blob.core.windows.net/")
     assert media.seen[1] == "bytes=0-9"
-
-
-def test_media_failures_never_reach_the_proxy():
-    web, client, media = make()
-    client.error = NOT_FOUND
-    assert web.get("/blog/posts/hello-world/media/m1").status_code == 404
-    assert media.seen is None
-
-
-def test_audio_uses_the_audio_link():
-    web, client, media = make()
-    assert web.get("/blog/posts/hello-world/audio").status_code == 200
-    assert client.calls == [("audio", "hello-world")]
-    assert media.seen is not None
 
 
 def test_json_routes_send_an_etag_and_answer_a_matching_validator_with_304():

@@ -27,8 +27,6 @@ def plan_reply(messages: list[BaseMessage]) -> AIMessage:
     text = next((m.text for m in reversed(messages) if isinstance(m, HumanMessage)), "")
     if "project details" in text:
         return _tool_call("get_project_details", {"project_id": "paper-podcasts"})
-    if "show profile" in text:
-        return _tool_call("get_profile", {})
     if "background" in text:
         return _tool_call("retrieve_information", {"search_query": text})
     if "highlight" in text:

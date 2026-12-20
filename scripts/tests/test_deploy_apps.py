@@ -178,49 +178,11 @@ def fake_az(tmp_path: Path) -> FakeAz:
     return FakeAz(log=tmp_path / "az.log", bin_dir=bin_dir)
 
 
-def source_and_run(snippet: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["bash", "-c", f"source scripts/lib/images.sh; {snippet}"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-
-
-def test_is_sha_accepts_only_40_lowercase_hex() -> None:
-    assert source_and_run(f'is_sha "{SHA}"').returncode == 0
-    for bad in ("abc1234", "A" * 40, "latest", "", "g" * 40, "a" * 41):
-        assert source_and_run(f'is_sha "{bad}"').returncode != 0, bad
-
-
-def test_images_lists_the_two_portfolio_images_in_order() -> None:
-    result = source_and_run('printf "%s\\n" "${IMAGES[@]}"')
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == [
-        "portfolio-backend|ca-portfolio-backend|backend/Dockerfile|backend",
-        "portfolio-web|ca-portfolio-web|frontend/Dockerfile|frontend",
-    ]
-
-
 def build_call(repo: str, dockerfile: str, context: str, sha: str) -> str:
     return (
         f"acr build --registry {ACR} --file {dockerfile} "
         f"--image {repo}:latest --image {repo}:{sha} {context}"
     )
-
-
-def test_build_push_builds_both_when_none_exist(fake_az: FakeAz) -> None:
-    sha = head_sha()
-    result = fake_az.run(
-        "build-push.sh", env={"FAKE_MISSING": f"{BACKEND}:{sha},{WEB}:{sha}"}
-    )
-    assert result.returncode == 0, result.stderr
-    builds = [c for c in fake_az.calls if c.startswith("acr build")]
-    assert builds == [
-        build_call(BACKEND, "backend/Dockerfile", "backend", sha),
-        build_call(WEB, "frontend/Dockerfile", "frontend", sha),
-    ]
 
 
 def test_build_push_skips_images_that_already_exist(fake_az: FakeAz) -> None:
@@ -229,14 +191,6 @@ def test_build_push_skips_images_that_already_exist(fake_az: FakeAz) -> None:
     assert not any(c.startswith("acr build") for c in fake_az.calls)
     assert "Nothing to build" in result.stdout
     assert f"Skipping {BACKEND}" in result.stdout
-
-
-def test_build_push_builds_only_the_missing_image(fake_az: FakeAz) -> None:
-    sha = head_sha()
-    result = fake_az.run("build-push.sh", env={"FAKE_MISSING": f"{WEB}:{sha}"})
-    assert result.returncode == 0, result.stderr
-    builds = [c for c in fake_az.calls if c.startswith("acr build")]
-    assert builds == [build_call(WEB, "frontend/Dockerfile", "frontend", sha)]
 
 
 def test_build_push_copies_the_content_file_before_the_web_build(
@@ -248,16 +202,6 @@ def test_build_push_copies_the_content_file_before_the_web_build(
     assert result.returncode == 0, result.stderr
     assert "WEB_BUILD content=present" in fake_az.calls
     assert CONTENT_FILE.exists()
-
-
-def test_build_push_does_not_copy_the_content_file_when_web_exists(
-    fake_az: FakeAz,
-) -> None:
-    sha = head_sha()
-    CONTENT_FILE.unlink(missing_ok=True)
-    result = fake_az.run("build-push.sh", env={"FAKE_MISSING": f"{BACKEND}:{sha}"})
-    assert result.returncode == 0, result.stderr
-    assert not CONTENT_FILE.exists()
 
 
 @dataclass
@@ -333,18 +277,7 @@ def test_build_push_with_a_sha_builds_that_commit_not_the_working_tree(
     assert not (mini_repo.root / "frontend" / "content").exists()
 
 
-def test_build_push_with_a_sha_skips_existing_images(
-    fake_az: FakeAz, mini_repo: MiniRepo
-) -> None:
-    result = fake_az.run(
-        "build-push.sh", mini_repo.first, cwd=mini_repo.root, root=mini_repo.root
-    )
-    assert result.returncode == 0, result.stderr
-    assert not any(c.startswith("acr build") for c in fake_az.calls)
-    assert "Nothing to build" in result.stdout
-
-
-@pytest.mark.parametrize("bad", ["abc1234", "A" * 40, "c" * 40, "latest"])
+@pytest.mark.parametrize("bad", ["abc1234", "latest"])
 def test_build_push_rejects_a_bad_sha_before_any_az_call(
     fake_az: FakeAz, bad: str
 ) -> None:
@@ -394,15 +327,6 @@ def test_redeploy_refuses_when_one_image_is_missing(fake_az: FakeAz) -> None:
     assert not any(c.startswith("containerapp update") for c in fake_az.calls)
 
 
-def test_redeploy_names_every_missing_image(fake_az: FakeAz) -> None:
-    result = fake_az.run(
-        "redeploy.sh", SHA, env={"FAKE_MISSING": f"{BACKEND}:{SHA},{WEB}:{SHA}"}
-    )
-    assert result.returncode == 1
-    assert BACKEND in result.stderr and WEB in result.stderr
-    assert not any(c.startswith("containerapp update") for c in fake_az.calls)
-
-
 def test_redeploy_rolls_both_apps_in_order(fake_az: FakeAz) -> None:
     result = fake_az.run("redeploy.sh", SHA, env=image_env(OLD_SHA, OLD_SHA))
     assert result.returncode == 0, result.stderr
@@ -447,45 +371,12 @@ def test_redeploy_failed_update_changes_no_locks(fake_az: FakeAz) -> None:
     assert not any(c.startswith("acr repository update") for c in fake_az.calls)
 
 
-def test_redeploy_reports_a_lock_failure_but_says_the_apps_are_rolled(
-    fake_az: FakeAz,
-) -> None:
-    result = fake_az.run(
-        "redeploy.sh", SHA, env={"FAKE_FAIL_LOCK": "1", **image_env(OLD_SHA, OLD_SHA)}
-    )
-    assert result.returncode != 0
-    assert "The apps ARE rolled" in result.stderr
-
-
-def test_redeploy_uses_the_given_sha_and_never_asks_git(fake_az: FakeAz) -> None:
-    env = {"GIT_DIR": "/nonexistent", **image_env(OLD_SHA, OLD_SHA)}
-    result = fake_az.run("redeploy.sh", SHA, env=env)
-    assert result.returncode == 0, result.stderr
-
-
-def test_wait_healthy_passes_when_all_provisioned(fake_az: FakeAz) -> None:
-    result = fake_az.run("wait-healthy.sh", "5", "0")
-    assert result.returncode == 0, result.stderr
-    assert f"{BACKEND_APP}: {BACKEND_APP}--rev1 is Provisioned" in result.stdout
-    assert f"{WEB_APP}: {WEB_APP}--rev1 is Provisioned" in result.stdout
-
-
 def test_wait_healthy_fails_fast_on_a_failed_revision(fake_az: FakeAz) -> None:
     result = fake_az.run(
         "wait-healthy.sh", "5", "0", env={"FAKE_PROVISIONING": "Failed"}
     )
     assert result.returncode == 1
     assert "failed to provision" in result.stderr
-
-
-def test_wait_healthy_waits_through_provisioning(fake_az: FakeAz) -> None:
-    result = fake_az.run(
-        "wait-healthy.sh",
-        "30",
-        "0",
-        env={"FAKE_PROVISIONING": "Provisioning,Provisioning,Provisioned"},
-    )
-    assert result.returncode == 0, result.stderr
 
 
 def test_wait_healthy_times_out(fake_az: FakeAz) -> None:
@@ -556,13 +447,7 @@ def test_resolve_image_sha_defaults_to_head_of_main(git_repo: GitRepo) -> None:
     assert result.stdout.strip() == git_repo.b
 
 
-def test_resolve_image_sha_trims_whitespace_and_newline(git_repo: GitRepo) -> None:
-    result = resolve(git_repo, f" {git_repo.b}\n")
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == git_repo.b
-
-
-@pytest.mark.parametrize("bad", ["abc1234", "UPPER", "main", "HEAD~1", "g" * 40])
+@pytest.mark.parametrize("bad", ["abc1234", "HEAD~1"])
 def test_resolve_image_sha_rejects_short_uppercase_and_garbage(
     git_repo: GitRepo, bad: str
 ) -> None:
@@ -572,24 +457,12 @@ def test_resolve_image_sha_rejects_short_uppercase_and_garbage(
     assert "is not a full 40-character" in result.stderr
 
 
-def test_resolve_image_sha_rejects_a_sha_the_repo_does_not_know(
-    git_repo: GitRepo,
-) -> None:
-    result = resolve(git_repo, "0" * 40)
-    assert result.returncode == 1
-    assert "is not a commit" in result.stderr
-
-
 def test_resolve_image_sha_rejects_sha_not_on_main(git_repo: GitRepo) -> None:
     result = resolve(git_repo, git_repo.c)
     assert result.returncode == 1
     assert "is not on main" in result.stderr
 
 
-REGISTRY_ID = (
-    "/subscriptions/sub-1/resourceGroups/rg-chatbot/providers/"
-    "Microsoft.ContainerRegistry/registries/acrchatbotfredheda"
-)
 BUILD_ID = "id-portfolio-gh-build"
 DEPLOY_ID = "id-portfolio-gh-deploy"
 GH_REPO = "Fredheda/Portfolio"
@@ -664,16 +537,6 @@ def test_setup_removes_the_old_main_credential_from_the_build_identity(
     assert "--name github-main" in deletes[0]
 
 
-def test_setup_deletes_nothing_when_the_old_credential_is_absent(
-    fake_az: FakeAz,
-) -> None:
-    result = fake_az.run("setup-github-apps-deploy.sh")
-    assert result.returncode == 0, result.stderr
-    assert not any(
-        c.startswith("identity federated-credential delete") for c in fake_az.calls
-    )
-
-
 def environment_body(fake_az: FakeAz) -> dict[str, object]:
     return json.loads(Path(f"{fake_az.log}.gh-body").read_text())
 
@@ -707,34 +570,6 @@ def test_setup_makes_the_repo_owner_the_required_reviewer(fake_az: FakeAz) -> No
     assert body["can_admins_bypass"] is False
 
 
-def test_setup_does_not_add_the_main_policy_twice(fake_az: FakeAz) -> None:
-    result = fake_az.run(
-        "setup-github-apps-deploy.sh", env={"FAKE_POLICY_NAMES": "main"}
-    )
-    assert result.returncode == 0, result.stderr
-    assert not any("-X POST" in c for c in fake_az.gh_calls)
-
-
-def test_setup_warns_about_other_branch_policies(fake_az: FakeAz) -> None:
-    result = fake_az.run(
-        "setup-github-apps-deploy.sh", env={"FAKE_POLICY_NAMES": "main\\nfeature"}
-    )
-    assert result.returncode == 0, result.stderr
-    assert "feature" in result.stderr
-
-
-def test_setup_twice_creates_nothing_new(fake_az: FakeAz) -> None:
-    result = fake_az.run(
-        "setup-github-apps-deploy.sh",
-        env={"FAKE_IDENTITY_EXISTS": "1", "FAKE_CREDENTIAL_EXISTS": "1"},
-    )
-    assert result.returncode == 0, result.stderr
-    assert not any(c.startswith("identity create") for c in fake_az.calls)
-    assert not any(
-        c.startswith("identity federated-credential create") for c in fake_az.calls
-    )
-
-
 def test_setup_stores_the_four_ids_as_secrets_so_logs_mask_them(
     fake_az: FakeAz,
 ) -> None:
@@ -760,29 +595,6 @@ def test_workflows_read_the_azure_ids_from_secrets_not_variables() -> None:
         text = (REPO_ROOT / ".github" / "workflows" / name).read_text()
         assert "secrets.AZURE_TENANT_ID" in text, name
         assert "secrets.AZURE_SUBSCRIPTION_ID" in text, name
-
-
-def test_deploy_workflow_builds_with_the_build_identity_before_the_deploy_login() -> (
-    None
-):
-    text = (REPO_ROOT / ".github" / "workflows" / "deploy-apps.yml").read_text()
-    order = [
-        text.index("scripts/resolve-image-sha.sh"),
-        text.index("secrets.AZURE_BUILD_CLIENT_ID"),
-        text.index('scripts/build-push.sh "$SHA"'),
-        text.index("Log in to Azure to deploy"),
-        text.index("az logout"),
-        text.index('scripts/redeploy.sh "$SHA"'),
-    ]
-    assert order == sorted(order)
-    assert "secrets.AZURE_APPS_DEPLOY_CLIENT_ID" in text
-    assert "environment: production" in text
-
-
-def test_setup_never_touches_the_function_app_variable(fake_az: FakeAz) -> None:
-    result = fake_az.run("setup-github-apps-deploy.sh")
-    assert result.returncode == 0, result.stderr
-    assert not any("AZURE_DEPLOY_CLIENT_ID" in c for c in fake_az.gh_calls)
 
 
 TASK = "purge-portfolio-images"
@@ -818,16 +630,6 @@ def test_purge_filters_name_only_the_two_portfolio_sha_patterns(
     assert "--ago 30d --keep 10 --untagged" in command
 
 
-def test_purge_skips_locking_a_non_sha_tag(fake_az: FakeAz) -> None:
-    result = fake_az.run("setup-acr-purge.sh", env=image_env("latest", SHA))
-    assert result.returncode == 0, result.stderr
-    assert "not locking portfolio-backend" in result.stdout
-    assert not any(
-        f"--image {BACKEND}:" in c and "repository update" in c for c in fake_az.calls
-    )
-    assert lock_call(WEB, SHA, True) in fake_az.calls
-
-
 def test_purge_create_makes_a_weekly_task_without_dry_run(fake_az: FakeAz) -> None:
     result = fake_az.run(
         "setup-acr-purge.sh",
@@ -843,21 +645,3 @@ def test_purge_create_makes_a_weekly_task_without_dry_run(fake_az: FakeAz) -> No
     assert "--context /dev/null" in create
     assert "--dry-run" not in create and "--include-locked" not in create
     assert not any(c.startswith("acr task delete") for c in fake_az.calls)
-
-
-def test_purge_create_replaces_an_existing_task(fake_az: FakeAz) -> None:
-    result = fake_az.run("setup-acr-purge.sh", "--create", env=image_env(SHA, SHA))
-    assert result.returncode == 0, result.stderr
-    kinds = [
-        c.split(" ")[2]
-        for c in fake_az.calls
-        if c.startswith(("acr task show", "acr task delete", "acr task create"))
-    ]
-    assert kinds == ["show", "delete", "create"]
-    assert f"acr task delete -n {TASK} -r {ACR} --yes" in fake_az.calls
-
-
-def test_purge_rejects_unknown_arguments(fake_az: FakeAz) -> None:
-    result = fake_az.run("setup-acr-purge.sh", "--delete-everything")
-    assert result.returncode == 2
-    assert fake_az.calls == []

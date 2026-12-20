@@ -42,7 +42,7 @@ The `Procfile` starts Azurite, `mcp-tools` (`func start`), the backend and the f
 - It pins `PORT` explicitly on the `backend` and `frontend` lines. Otherwise honcho assigns its own `PORT` to each process (a Foreman convention), which collides with the defaults in `main.py` and `server.js`.
 - The `backend` line waits until `func start` has actually bound `:7071`, not just printed its banner, using a `curl` and `sleep` poll loop.
 
-The backend and frontend listen on `127.0.0.1` only (`HOST`, table above); `backend/tests/test_listen_address.py` and the `server` e2e project check that, and `scripts/tests/test_listen_hosts.py` pins the images' `0.0.0.0`.
+The backend and frontend listen on `127.0.0.1` only (`HOST`, table above); `backend/tests/test_listen_address.py` and the `server` e2e project check that.
 
 ## Run one service
 
@@ -140,10 +140,10 @@ From `frontend/`: `npm run e2e`. The first time, run `npx playwright install chr
 
 Projects:
 
-- `server`: each test spawns its own `server.js` at production settings (redirect, headers, both rate limits, per-route titles and link-preview tags, 404 for unknown paths, and that it listens on loopback only: a connection to the machine's LAN address is refused).
-- `full-stack`: browser and AG-UI protocol tests, plus the pages: 360px phone width, hash links from other routes, fredbot's tool lines.
+- `server`: each test spawns its own `server.js` at production settings (both rate limits, per-route titles and link-preview tags, no KaTeX font in the build, and that it listens on loopback only: a connection to the machine's LAN address is refused).
+- `full-stack`: browser and AG-UI protocol tests, plus the pages: header navigation, hash links from other routes, the diagram per project, a blog post's maths and image.
 - `full-stack` also drives the blog pages (`blog-pages.spec.js`, and `blog-nav.spec.js` for the header Blog link) against the fake blog read API.
-- `a11y`: axe on `/`, a project page, `/privacy-policy`, the blog list and a blog post with every rule on, once finite animations have finished. Fails on serious or critical issues.
+- `a11y`: axe on `/`, a project page with "For engineers" on, the blog list and a blog post with every rule on, once finite animations have finished. Fails on serious or critical issues.
 
 Tests run one at a time because they share the backend's call log. Two runs at once on one machine (two worktrees) must use different ports: set `E2E_WEB_PORT` (default 3210), `E2E_BACKEND_PORT` (8210) and `E2E_MCP_PORT` (8211) to three distinct values from 1024 to 65535, for example `E2E_WEB_PORT=3310 E2E_BACKEND_PORT=8310 E2E_MCP_PORT=8311 ./scripts/ci-local.sh`; on the same ports Playwright attaches to the other run's servers. Test rules: CSS locators live in `e2e/selectors.js` and ESLint rejects `.locator(` in spec files. `e2e_backend/` sits outside `backend/` because the backend image copies all of `backend/`.
 
@@ -184,7 +184,7 @@ Tests run one at a time because they share the backend's call log. Two runs at o
 - **Docker images:** every `FROM` and every `docker run` image carries its digest (`image:tag@sha256:<digest>`; the tag stays for readability). Dependabot's docker ecosystem updates the digests in `backend/Dockerfile` and `frontend/Dockerfile`. The two `docker run` images in `.github/workflows/security.yml` (gitleaks, actionlint) are not covered by Dependabot: to bump one, resolve the new tag's index digest with `docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'` (Docker running) or the registry's manifest API (`HEAD /v2/<repo>/manifests/<tag>` with an anonymous pull token and the OCI and Docker index types in `Accept`; read the `Docker-Content-Digest` header), change it in `security.yml` and in the matching command in "Security checks", and let `scripts/tests/test_supply_chain.py` confirm.
 - **Dependabot** (`.github/dependabot.yml`): monthly version updates, one grouped PR per ecosystem (pip for `backend/`, `data/`, `mcp-tools/`; npm for `frontend/`; GitHub Actions; Docker for both Dockerfiles), label `dependencies`, 14-day cooldown. Major bumps are ignored for pip, npm and Docker and done by hand; the Python image also ignores minor bumps (the backend requires Python 3.13). Security-update PRs are separate: not grouped, no cooldown. Dependabot PRs get no secrets, so the AI review skips them; CI and `security.yml` run as usual.
 - **zod:** `frontend/package.json` `overrides.zod` forces zod 4 over CopilotKit's zod 3, because no zod 3 release fixes GHSA-mrhx-c7xc-m3w5. The e2e chat flow is the gate; keep the override's range equal to the direct `zod` dependency (npm rejects a mismatch). `@copilotkit/*` 1.85 and later pull `@a2ui/web_core` 0.15, which needs zod 3 and crashes the provider at load under the override, so `dependabot.yml` ignores `>=1.85.0`; lift it when `@a2ui/web_core` supports zod 4. `vite` is a dev dependency (build only, not in the runtime image).
-- `scripts/tests/test_supply_chain.py` fails the PR when one of these rules is broken.
+- `scripts/tests/test_supply_chain.py` fails the PR when a cooldown is missing or an action or image is not pinned.
 
 ## Making a change
 

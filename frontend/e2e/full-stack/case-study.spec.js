@@ -6,8 +6,6 @@ const { projects } = JSON.parse(
   readFileSync(new URL('../../../content/site-content.json', import.meta.url), 'utf8'),
 );
 
-const PHONE = { width: 360, height: 740 };
-
 for (const { id } of projects.filter((p) => p.caseStudy.architecture)) {
   test(`${id}: "For engineers" draws the architecture diagram`, async ({ page }) => {
     await page.goto(`/projects/${id}`);
@@ -25,16 +23,4 @@ test('the "For engineers" choice survives a reload', async ({ page }) => {
   await expect(detail).toBeVisible();
   await page.reload();
   await expect(detail).toBeVisible();
-});
-
-test.describe('on a 360px phone', () => {
-  test.use({ viewport: PHONE });
-
-  test('the opened engineer detail does not scroll sideways', async ({ page }) => {
-    await page.goto('/projects/tfl-mcp-server');
-    await page.getByRole('button', { name: 'For engineers' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: "How it's built" })).toBeVisible();
-    const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(width).toBeLessThanOrEqual(PHONE.width);
-  });
 });

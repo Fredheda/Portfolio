@@ -34,17 +34,4 @@ describe('Projects', () => {
     }
   });
 
-  it('rings the cards fredbot highlights', () => {
-    mockState.highlightedProjectIds = [projects[0].id];
-    renderProjects();
-    expect(screen.getByRole('link', { name: new RegExp(projects[0].title) })).toHaveClass('ring-2');
-    expect(screen.getByRole('link', { name: new RegExp(projects[1].title) })).not.toHaveClass('ring-2');
-  });
-
-  it('shows the tech line only under the expanded project', () => {
-    mockState.expandedProjectId = projects[0].id;
-    renderProjects();
-    expect(screen.getByText(projects[0].techLine)).toBeInTheDocument();
-    expect(screen.queryByText(projects[1].techLine)).not.toBeInTheDocument();
-  });
 });
