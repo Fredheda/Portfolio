@@ -174,7 +174,7 @@ Tests run one at a time because they share the backend's call log. Two runs at o
 
 ### AI review
 
-`.github/workflows/claude-review.yml` posts a comment-only review on every push to a ready (non-draft) PR: security first (including sensitive detail in docs, specs and plans), a documentation check ("Docs: current" or findings) and advisory size and tests checks, ending with an advisory `Verdict:` line (`ready to merge` or `changes requested (N open)`). The owner can request one with a `@claude` comment on the PR or inline on a diff line (also on a draft). Each run draws on the Claude subscription usage limit. Token expiry and renewal: [deployment/expirations.md](../deployment/expirations.md).
+`.github/workflows/claude-review.yml` posts a comment-only review on every push to a ready (non-draft) PR: security first (including sensitive detail in docs, specs and plans), a documentation check ("Docs: current" or findings), an advisory size check and a check that reports every test that fails the "Test value" rule in `AGENTS.md`, ending with an advisory `Verdict:` line (`ready to merge` or `changes requested (N open)`). The owner can request one with a `@claude` comment on the PR or inline on a diff line (also on a draft). Each run draws on the Claude subscription usage limit. Token expiry and renewal: [deployment/expirations.md](../deployment/expirations.md).
 
 ## Dependencies
 
