@@ -5,7 +5,7 @@ description = ""
 requires-python = ">=3.13,<3.14"
 dependencies = [
     # Starlette 1.x (security fixes) needs fastapi >=0.162.
-    "fastapi (>=0.165.0,<1.0.0)",
+    "fastapi (>=0.170.9,<1.0.0)",
     "openai (>=2.26.0,<3.0.0)",
     "python-dotenv (==1.2.2)",
     "uvicorn==0.32.0",
